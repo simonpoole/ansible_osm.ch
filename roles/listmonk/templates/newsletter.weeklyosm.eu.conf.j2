@@ -3,9 +3,21 @@
     # allow large file uploads (e. g. CSV imports of subscribers)
     client_max_body_size 50M;
 
-    # Block public subscription API
-    location = /api/public/subscription {
-        deny all;
+    # Allow the HTML subscription form endpoint only with rate limiting and proper Referer
+    location = /subscription/form {
+        # Apply the subscription rate limit
+        limit_req_status 429;
+        limit_req zone=sublimit burst=2 nodelay;
+
+        if ($http_referer !~* "^https://([a-z0-9-]+\.)*weeklyosm\.eu") {
+            return 302 https://weeklyosm.eu/;
+        }
+
+        proxy_pass http://127.0.0.1:9000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location / {
