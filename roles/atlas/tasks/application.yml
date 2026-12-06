@@ -26,6 +26,20 @@
   become: true
   become_user: "{{ atlas__user }}"
 
+- name: Create static/js for the compiled frontend
+  ansible.builtin.file:
+    path: "{{ atlas__basedir }}/stop_sync_osm_atlas/static/js"
+    owner: "{{ atlas__user }}"
+    state: directory
+
+- name: Download the compiled frontend of {{ atlas__version }}
+  ansible.builtin.unarchive:
+    src: "https://github.com/openTdataCH/stop_sync_osm_atlas/releases/download/{{ atlas__version }}/frontend-{{ atlas__version }}.tar.gz"
+    dest: "{{ atlas__basedir }}/stop_sync_osm_atlas/static/js"
+    remote_src: true
+  become: true
+  become_user: "{{ atlas__user }}"
+
 - name: Set up postgresql user
   postgresql_user:
     name: "{{ atlas__user }}"
@@ -75,7 +89,7 @@
         Description: Gunicorn instance for atlas stop comparison
       Service:
         Type: simple
-        Environment: "PATH=\"{{ atlas__basedir }}/venv/bin:/usr/local/bin:/usr/bin:/bin\" DATABASE_URI=\"postgresql+psycopg://atlas@/atlas\" PIPELINE_SCHEDULE_INTERVAL_HOURS=2"
+        Environment: "PATH=\"{{ atlas__basedir }}/venv/bin:/usr/local/bin:/usr/bin:/bin\" DATABASE_URI=\"postgresql+psycopg://atlas@/atlas\" PIPELINE_SCHEDULE_INTERVAL_HOURS=2 TRUSTED_PROXY_COUNT=1 ENGINE_DIR={{ atlas__basedir }}/osm-public-transport-matcher"
         ExecStart: "{{ atlas__basedir }}/venv/bin/gunicorn -w 2 -b localhost:{{ atlas__gunicorn_port }} --pythonpath \"{{ atlas__basedir }}/stop_sync_osm_atlas/\" backend.app:app"
         User: "{{ atlas__user }}"
         Group: "{{ atlas__user }}"
